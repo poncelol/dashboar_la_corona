@@ -443,7 +443,7 @@ MESES_ULT = sorted(set(ventas.loc[ventas["AÑO"] == ULTIMO, "NUM MES"]) | set(co
 # FORMATO Y COMPONENTES
 # ──────────────────────────────────────────────────────────────
 def dinero(x) -> str:
-    return "–" if pd.isna(x) else f"${x:,.2f}"
+    return "–" if pd.isna(x) else f"{'-' if x < 0 else ''}${abs(x):,.2f}"
 
 
 def dinero_corto(x) -> str:
@@ -861,7 +861,7 @@ if parcial:
          f"usan los mismos meses para que sean justas.")
 
 indice([("mensual", "Compras y ventas por mes"), ("anual", "Comparativo anual"), ("uo", "Por unidad operativa"),
-        ("calor", "Mapa mensual por unidad operativa"), ("productos", "Productos y artículos"),
+        ("pedido", "Pedido vs. surtido"), ("productos", "Productos y artículos"),
         ("base", "Base de datos")])
 
 # Lectura rápida
@@ -896,8 +896,8 @@ seccion("Compras y ventas por mes", f"Importe surtido (compras) e importe vendid
         "mensual")
 a, b = st.columns([3, 2], gap="medium")
 with a:
-    with tarjeta(f"Compras surtidas y ventas · {anio}", "mes_anio", "Barras: lo de cada mes. Línea punteada: las "
-                 f"ventas del mismo mes de {anio - 1}." if anio - 1 in ANIOS else "Barras: lo de cada mes.",
+    with tarjeta(f"Compras surtidas y ventas · {anio}", "mes_anio", "Barras: lo de cada mes. Línea gris: las "
+                 f"compras surtidas del mismo mes de {anio - 1}." if anio - 1 in ANIOS else "Barras: lo de cada mes.",
                  extra=[f"Compras {dinero_corto(compra_a)}", f"Ventas {dinero_corto(venta_a)}"]):
         x = MES_CORTO
         fig = go.Figure()
@@ -907,11 +907,11 @@ with a:
                                  customdata=[dinero(v) if v is not None else "sin dato" for v in vals],
                                  hovertemplate=f"<b>%{{x}} {anio}</b><br>{nombre}: %{{customdata}}<extra></extra>"))
         if anio - 1 in ANIOS:
-            prev = [vm.get((anio - 1, m), None) for m in range(1, 13)]
-            fig.add_trace(go.Scatter(x=x, y=prev, name=f"Ventas {anio - 1}", mode="lines+markers",
+            prev = [cm.get((anio - 1, m), None) for m in range(1, 13)]
+            fig.add_trace(go.Scatter(x=x, y=prev, name=f"Compras surtidas {anio - 1}", mode="lines+markers",
                                      line=dict(color=T["tenue"], dash="dot", width=2), marker=dict(size=6),
                                      customdata=[dinero(v) if v is not None else "sin dato" for v in prev],
-                                     hovertemplate=f"<b>%{{x}} {anio - 1}</b><br>Ventas: %{{customdata}}<extra></extra>"))
+                                     hovertemplate=f"<b>%{{x}} {anio - 1}</b><br>Compras surtidas: %{{customdata}}<extra></extra>"))
         estilo(fig, 380, leyenda_=True)
         fig.update_layout(barmode="group", bargap=.25, bargroupgap=.08)
         fig.update_yaxes(tickprefix="$", tickformat="~s")
@@ -931,19 +931,20 @@ with b:
               total=["Total", dinero(compra_a), dinero(venta_a),
                      chip_var(variacion(venta_a, venta_p)) if anio - 1 in ANIOS else "–"])
 
-with tarjeta(f"Tendencia {ANIOS[0]}–{ULTIMO}", "tendencia", "Los 36 meses seguidos: compras surtidas y ventas.",
+with tarjeta(f"Tendencia de compras surtidas {ANIOS[0]}–{ULTIMO}", "tendencia", "Los meses seguidos: importe surtido "
+             "de cada mes.",
              extra=f"{len(cm) + 0} meses con compras"):
     eje = [f"{MES_CORTO[m - 1]} {str(a_)[2:]}" for a_ in ANIOS for m in range(1, 13)
            if (a_ < ULTIMO or m <= max(MESES_ULT))]
     llaves = [(a_, m) for a_ in ANIOS for m in range(1, 13) if (a_ < ULTIMO or m <= max(MESES_ULT))]
     fig = go.Figure()
-    for nombre, serie, color, relleno in [("Compras surtidas", cm, C_COMPRA, .12), ("Ventas", vm, C_VENTA, .10)]:
+    for nombre, serie, color, relleno in [("Compras surtidas", cm, C_COMPRA, .12)]:
         vals = [serie.get(k, 0.0) for k in llaves]
         fig.add_trace(go.Scatter(x=eje, y=vals, name=nombre, mode="lines+markers", line=dict(color=color, width=2.5),
                                  marker=dict(size=5), fill="tozeroy", fillcolor=alfa(color, relleno),
                                  customdata=[dinero(v) for v in vals],
                                  hovertemplate="<b>%{x}</b><br>" + nombre + ": %{customdata}<extra></extra>"))
-    estilo(fig, 340, leyenda_=True)
+    estilo(fig, 340)
     fig.update_yaxes(tickprefix="$", tickformat="~s")
     fig.update_xaxes(tickangle=-45, tickfont=dict(size=10))
     mostrar(fig, "g_tend")
@@ -1038,30 +1039,55 @@ with b:
                      chip_var(variacion(total_v, vu_p.sum())) if anio - 1 in ANIOS else "–"])
 
 # ──────────────────────────────────────────────────────────────
-# 4. MAPA DE CALOR UO x MES
+# 4. PEDIDO VS SURTIDO
 # ──────────────────────────────────────────────────────────────
-seccion("Mapa mensual por unidad operativa", f"Cada cuadro es una unidad operativa en un mes de {anio}: entre más "
-        "intenso el color, mayor el importe.", "calor")
-with tarjeta(f"Unidad operativa por mes · {anio}", "calor"):
-    medida = st.segmented_control("Medida", ["Ventas", "Compras surtidas"], default="Ventas", key="calor_med",
-                                  label_visibility="collapsed") or "Ventas"
-    base_ = (v_uo_all if medida == "Ventas" else c_uo_all)
-    base_ = base_[base_["AÑO"] == anio]
-    piv = base_.pivot_table(index="UNIDAD OPERATIVA", columns="NUM MES", values="IMPORTE", aggfunc="sum")
-    piv = piv.reindex(columns=[m for m in range(1, 13) if m in meses_anio])
-    piv = piv.loc[piv.sum(axis=1).sort_values(ascending=False).index] if len(piv) else piv
-    color = C_VENTA if medida == "Ventas" else C_COMPRA
-    fig = go.Figure(go.Heatmap(
-        z=piv.values, x=[MES_CORTO[m - 1] for m in piv.columns], y=[titulo_uo(u) for u in piv.index],
-        colorscale=[[0, alfa(color, .05)], [1, color]], xgap=2, ygap=2,
-        customdata=[[dinero(v) for v in fila] for fila in piv.values],
-        hovertemplate="<b>%{y}</b> · %{x}<br>" + medida + ": %{customdata}<extra></extra>",
-        colorbar=dict(tickprefix="$", tickformat="~s", thickness=12, outlinewidth=0,
-                      tickfont=dict(color=T["texto3"]))))
-    estilo(fig, max(420, 22 * len(piv) + 60))
-    fig.update_yaxes(autorange="reversed", tickfont=dict(size=11, color=T["texto2"]), gridcolor="rgba(0,0,0,0)")
-    fig.update_xaxes(side="top", gridcolor="rgba(0,0,0,0)")
-    mostrar(fig, "g_calor")
+seccion("Pedido vs. surtido", f"Cuánto se le pidió a {PROVEEDOR} y cuánto surtió cada mes de {anio}, {quien}.",
+        "pedido")
+ps = c_all[c_all["AÑO"] == anio].groupby("NUM MES")[["IMPORTE PEDIDO", "IMPORTE"]].sum()
+ps = ps.reindex([m for m in range(1, 13) if m in meses_anio]).fillna(0)
+ps = ps[(ps != 0).any(axis=1)]
+ps["PCT"] = (ps["IMPORTE"] / ps["IMPORTE PEDIDO"]).where(ps["IMPORTE PEDIDO"] > 0)
+tot_ped, tot_sur = float(ps["IMPORTE PEDIDO"].sum()), float(ps["IMPORTE"].sum())
+n_meses = len(ps)
+prom_ped = tot_ped / n_meses if n_meses else 0.0
+prom_sur = tot_sur / n_meses if n_meses else 0.0
+pct_prom = tot_sur / tot_ped if tot_ped else None
+md('<div class="kpis">'
+   + kpi_html("Pedido promedio por mes", dinero_corto(prom_ped), f"{dinero_corto(tot_ped)} pedidos en {n_meses} meses",
+              "compras", T["oro"])
+   + kpi_html("Surtido promedio por mes", dinero_corto(prom_sur), f"{dinero_corto(tot_sur)} surtidos en {n_meses} meses",
+              "caja", C_COMPRA)
+   + kpi_html("Nivel de surtido promedio", pct_txt(pct_prom), "importe surtido entre importe pedido del año",
+              "balanza", T["azul"])
+   + "</div>")
+a, b = st.columns([3, 2], gap="medium")
+with a:
+    with tarjeta(f"Pedido vs. surtido · {anio}", "ped_g", "Barras: importe pedido e importe surtido de cada mes. Líneas "
+                 "punteadas: el promedio mensual de cada uno.", extra=f"Surtido {pct_txt(pct_prom)} de lo pedido"):
+        x = [MES_CORTO[m - 1] for m in ps.index]
+        fig = go.Figure()
+        for nombre, col, color, prom in [("Importe pedido", "IMPORTE PEDIDO", T["oro"], prom_ped),
+                                         ("Importe surtido", "IMPORTE", C_COMPRA, prom_sur)]:
+            fig.add_trace(go.Bar(x=x, y=ps[col], name=nombre, marker_color=color,
+                                 customdata=[dinero(v) for v in ps[col]],
+                                 hovertemplate=f"<b>%{{x}} {anio}</b><br>{nombre}: %{{customdata}}<extra></extra>"))
+            fig.add_trace(go.Scatter(x=x, y=[prom] * len(x), name=f"Promedio {nombre.split()[1]} {dinero_corto(prom)}",
+                                     mode="lines", line=dict(color=color, dash="dash", width=2),
+                                     hovertemplate=f"Promedio mensual de {nombre.split()[1]}: {dinero(prom)}"
+                                                   "<extra></extra>"))
+        estilo(fig, 400, leyenda_=True)
+        fig.update_layout(barmode="group", bargap=.25, bargroupgap=.08)
+        fig.update_yaxes(tickprefix="$", tickformat="~s")
+        mostrar(fig, "g_pedido")
+with b:
+    with tarjeta("Detalle de pedido y surtido", "ped_t", f"{anio} · {quien}."):
+        filas = [[MESES[m - 1], dinero(r["IMPORTE PEDIDO"]), dinero(r["IMPORTE"]),
+                  dinero(r["IMPORTE"] - r["IMPORTE PEDIDO"])] for m, r in ps.iterrows()]
+        tabla(["Mes", "Importe pedido", "Importe surtido", "Diferencia"], filas, numericas=(1, 2, 3), alto=400,
+              buscar="Buscar mes…",
+              total=["Promedio por mes", dinero(prom_ped), dinero(prom_sur), dinero(prom_sur - prom_ped)])
+        guia("Un pedido puede surtirse al mes siguiente; por eso un mes puede surtir más de lo que se pidió. "
+             f"En todo {anio} se surtió <b>{pct_txt(pct_prom)}</b> de lo pedido.")
 
 # ──────────────────────────────────────────────────────────────
 # 5. PRODUCTOS Y ARTÍCULOS
