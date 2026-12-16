@@ -218,7 +218,7 @@ div[class*="st-key-card_"] { padding: 0 20px 16px 20px !important; gap: .5rem; }
 [data-testid="stPlotlyChart"] { background: transparent; }
 
 /* KPIs */
-.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; margin: 20px 0; }
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin: 20px 0; }
 .kpi { padding: 18px; display: flex; gap: 14px; align-items: flex-start; }
 .kpi > div:last-child { min-width: 0; flex: 1; }
 .kpi .ico { width: 46px; height: 46px; border-radius: 12px; flex-shrink: 0; display: grid; place-items: center;
@@ -573,7 +573,6 @@ compra_a, venta_a = total_anio(cm, anio), total_anio(vm, anio)
 compra_p, venta_p = total_anio(cm, anio - 1, meses_anio), total_anio(vm, anio - 1, meses_anio)
 piezas_a = float(v_all.loc[v_all["AÑO"] == anio, "PIEZAS"].sum())
 piezas_p = float(v_all.loc[(v_all["AÑO"] == anio - 1) & v_all["NUM MES"].isin(meses_anio), "PIEZAS"].sum())
-rel = venta_a / compra_a if compra_a else None
 periodo = ((f"enero al {CORTE.day} de {MES_LARGO[CORTE.month - 1]}" if CORTE.year == ULTIMO
             else f"enero a {MESES[max(MESES_ULT) - 1].lower()}") if parcial else "año completo")
 comp_txt = f"vs. {anio - 1} ({'mismos meses' if parcial else 'año completo'})"
@@ -585,8 +584,6 @@ md('<div class="kpis">'
    + kpi_html(f"Ventas {anio}", dinero_corto(venta_a),
               f"{chip_var(variacion(venta_a, venta_p)) if anio - 1 in ANIOS else ''} {comp_txt if anio - 1 in ANIOS else periodo}",
               "ventas", C_VENTA)
-   + kpi_html("Ventas por cada $1 comprado", "–" if rel is None else f"${rel:,.2f}",
-              "importe vendido entre importe surtido del año", "balanza", T["oro"])
    + kpi_html(f"Piezas vendidas {anio}", f"{piezas_a:,.0f}",
               f"{chip_var(variacion(piezas_a, piezas_p)) if anio - 1 in ANIOS else ''} piezas totales surtidas a tiendas",
               "caja", T["azul"])
