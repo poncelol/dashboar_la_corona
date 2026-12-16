@@ -861,7 +861,7 @@ if parcial:
          f"usan los mismos meses para que sean justas.")
 
 indice([("mensual", "Compras y ventas por mes"), ("anual", "Comparativo anual"), ("uo", "Por unidad operativa"),
-        ("pedido", "Pedido vs. surtido"), ("productos", "Productos y artículos"),
+        ("pedido", "Pedido vs. surtido por unidad"), ("productos", "Productos y artículos"),
         ("base", "Base de datos")])
 
 # Lectura rápida
@@ -1041,53 +1041,65 @@ with b:
 # ──────────────────────────────────────────────────────────────
 # 4. PEDIDO VS SURTIDO
 # ──────────────────────────────────────────────────────────────
-seccion("Pedido vs. surtido", f"Cuánto se le pidió a {PROVEEDOR} y cuánto surtió cada mes de {anio}, {quien}.",
-        "pedido")
-ps = c_all[c_all["AÑO"] == anio].groupby("NUM MES")[["IMPORTE PEDIDO", "IMPORTE"]].sum()
-ps = ps.reindex([m for m in range(1, 13) if m in meses_anio]).fillna(0)
-ps = ps[(ps != 0).any(axis=1)]
+seccion("Pedido vs. surtido por unidad operativa", f"Cuánto se le pidió a {PROVEEDOR} y cuánto surtió en {anio}, "
+        "en cada unidad operativa" + ("" if prod == "Todos" else f" · {str(prod).capitalize()}") + ".", "pedido")
+ps = c_uo_all[c_uo_all["AÑO"] == anio].groupby("UNIDAD OPERATIVA")[["IMPORTE PEDIDO", "IMPORTE"]].sum()
+ps = ps[(ps != 0).any(axis=1)].sort_values("IMPORTE PEDIDO", ascending=False)
 ps["PCT"] = (ps["IMPORTE"] / ps["IMPORTE PEDIDO"]).where(ps["IMPORTE PEDIDO"] > 0)
 tot_ped, tot_sur = float(ps["IMPORTE PEDIDO"].sum()), float(ps["IMPORTE"].sum())
-n_meses = len(ps)
-prom_ped = tot_ped / n_meses if n_meses else 0.0
-prom_sur = tot_sur / n_meses if n_meses else 0.0
+n_uo = len(ps)
+prom_ped = tot_ped / n_uo if n_uo else 0.0
+prom_sur = tot_sur / n_uo if n_uo else 0.0
 pct_prom = tot_sur / tot_ped if tot_ped else None
 md('<div class="kpis">'
-   + kpi_html("Pedido promedio por mes", dinero_corto(prom_ped), f"{dinero_corto(tot_ped)} pedidos en {n_meses} meses",
-              "compras", T["oro"])
-   + kpi_html("Surtido promedio por mes", dinero_corto(prom_sur), f"{dinero_corto(tot_sur)} surtidos en {n_meses} meses",
-              "caja", C_COMPRA)
-   + kpi_html("Nivel de surtido promedio", pct_txt(pct_prom), "importe surtido entre importe pedido del año",
+   + kpi_html("Pedido promedio por unidad", dinero_corto(prom_ped),
+              f"{dinero_corto(tot_ped)} pedidos entre {n_uo} unidades operativas", "compras", T["oro"])
+   + kpi_html("Surtido promedio por unidad", dinero_corto(prom_sur),
+              f"{dinero_corto(tot_sur)} surtidos entre {n_uo} unidades operativas", "caja", C_COMPRA)
+   + kpi_html("Nivel de surtido promedio", pct_txt(pct_prom), f"importe surtido entre importe pedido de {anio}",
               "balanza", T["azul"])
    + "</div>")
-a, b = st.columns([3, 2], gap="medium")
+a, b = st.columns([2, 3], gap="medium")
+alto_ps = max(420, 26 * n_uo + 90)
 with a:
-    with tarjeta(f"Pedido vs. surtido · {anio}", "ped_g", "Barras: importe pedido e importe surtido de cada mes. Líneas "
-                 "punteadas: el promedio mensual de cada uno.", extra=f"Surtido {pct_txt(pct_prom)} de lo pedido"):
-        x = [MES_CORTO[m - 1] for m in ps.index]
+    with tarjeta(f"Pedido vs. surtido por unidad operativa · {anio}", "ped_g", "Barras: importe pedido e importe "
+                 "surtido. Líneas punteadas: el promedio por unidad operativa.",
+                 extra=f"Surtido {pct_txt(pct_prom)} de lo pedido"):
+        etq = [titulo_uo(u) for u in ps.index]
         fig = go.Figure()
         for nombre, col, color, prom in [("Importe pedido", "IMPORTE PEDIDO", T["oro"], prom_ped),
                                          ("Importe surtido", "IMPORTE", C_COMPRA, prom_sur)]:
-            fig.add_trace(go.Bar(x=x, y=ps[col], name=nombre, marker_color=color,
+            colores = [color if (uo == "Todas" or u == uo) else alfa(color, .3) for u in ps.index]
+            fig.add_trace(go.Bar(y=etq, x=ps[col], name=nombre, orientation="h", marker_color=colores,
                                  customdata=[dinero(v) for v in ps[col]],
-                                 hovertemplate=f"<b>%{{x}} {anio}</b><br>{nombre}: %{{customdata}}<extra></extra>"))
-            fig.add_trace(go.Scatter(x=x, y=[prom] * len(x), name=f"Promedio {nombre.split()[1]} {dinero_corto(prom)}",
+                                 hovertemplate=f"<b>%{{y}}</b><br>{nombre}: %{{customdata}}<extra></extra>"))
+            fig.add_trace(go.Scatter(x=[prom] * len(etq), y=etq, name=f"Promedio {nombre.split()[1]} {dinero_corto(prom)}",
                                      mode="lines", line=dict(color=color, dash="dash", width=2),
-                                     hovertemplate=f"Promedio mensual de {nombre.split()[1]}: {dinero(prom)}"
+                                     hovertemplate=f"Promedio por unidad de {nombre.split()[1]}: {dinero(prom)}"
                                                    "<extra></extra>"))
-        estilo(fig, 400, leyenda_=True)
-        fig.update_layout(barmode="group", bargap=.25, bargroupgap=.08)
-        fig.update_yaxes(tickprefix="$", tickformat="~s")
+        estilo(fig, alto_ps, leyenda_=True)
+        fig.update_layout(barmode="group", bargap=.25, legend=dict(y=-0.03))
+        fig.update_yaxes(autorange="reversed", gridcolor="rgba(0,0,0,0)", tickfont=dict(size=11, color=T["texto2"]))
+        fig.update_xaxes(tickprefix="$", tickformat="~s")
         mostrar(fig, "g_pedido")
 with b:
-    with tarjeta("Detalle de pedido y surtido", "ped_t", f"{anio} · {quien}."):
-        filas = [[MESES[m - 1], dinero(r["IMPORTE PEDIDO"]), dinero(r["IMPORTE"]),
-                  dinero(r["IMPORTE"] - r["IMPORTE PEDIDO"])] for m, r in ps.iterrows()]
-        tabla(["Mes", "Importe pedido", "Importe surtido", "Diferencia"], filas, numericas=(1, 2, 3), alto=400,
-              buscar="Buscar mes…",
-              total=["Promedio por mes", dinero(prom_ped), dinero(prom_sur), dinero(prom_sur - prom_ped)])
-        guia("Un pedido puede surtirse al mes siguiente; por eso un mes puede surtir más de lo que se pidió. "
-             f"En todo {anio} se surtió <b>{pct_txt(pct_prom)}</b> de lo pedido.")
+    with tarjeta(f"Detalle de pedido y surtido · {anio}", "ped_t", "De la unidad que más pidió a la que menos.",
+                 extra=f"{n_uo} unidades"):
+        filas = []
+        for i, (u, r) in enumerate(ps.iterrows(), start=1):
+            lug = f'<span class="lugar{" l" + str(i) if i <= 3 else ""}">{i}</span>'
+            nombre = f"<b>{escape(titulo_uo(u))}</b>" if u == uo else escape(titulo_uo(u))
+            pct = r["PCT"]
+            filas.append([f"{lug} {nombre}", dinero(r["IMPORTE PEDIDO"]), dinero(r["IMPORTE"]),
+                          dinero(r["IMPORTE"] - r["IMPORTE PEDIDO"]),
+                          (pct_txt(pct) + f'<div class="barrita"><i style="width:{min(pct * 100, 100):.0f}%"></i></div>')
+                          if pd.notna(pct) else "–"])
+        tabla(["Unidad operativa", "Importe pedido", "Importe surtido", "Diferencia", "% surtido"], filas,
+              numericas=(1, 2, 3, 4), alto=alto_ps - 40, buscar="Buscar unidad operativa…",
+              busca_extra=list(ps.index),
+              total=["Promedio por unidad", dinero(prom_ped), dinero(prom_sur), dinero(prom_sur - prom_ped),
+                     pct_txt(pct_prom)])
+        guia("Un pedido de fin de año puede surtirse al año siguiente; por eso alguna unidad puede rebasar el 100%.")
 
 # ──────────────────────────────────────────────────────────────
 # 5. PRODUCTOS Y ARTÍCULOS
