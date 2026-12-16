@@ -324,7 +324,9 @@ PRODUCTOS = sorted(set(compras["PRODUCTO"]) | set(ventas["PRODUCTO"]))
 ULTIMO = max(ANIOS)
 # Meses con información del último año (el mes en curso va incompleto)
 MESES_ULT = sorted(set(ventas.loc[ventas["AÑO"] == ULTIMO, "NUM MES"]) | set(compras.loc[compras["AÑO"] == ULTIMO, "NUM MES"]))
-CORTE = datetime.fromtimestamp(BASE.stat().st_mtime)
+# Fecha de corte de la información (cuándo se sacaron los datos de los cubos). Actualízala al regenerar la base:
+# en Streamlit Cloud la fecha del archivo cambia cada vez que se reinicia la app.
+CORTE = datetime(2026, 12, 16)
 
 
 # ──────────────────────────────────────────────────────────────
