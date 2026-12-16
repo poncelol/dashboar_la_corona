@@ -337,6 +337,8 @@ div[class*="st-key-card_"], div[class*="st-key-card_"] [data-testid="stMarkdownC
 /* El script del buscador va en su propio st.html, sin contenido visible */
 .stElementContainer:has(> [data-testid="stHtml"] > script:only-child) { display: none; }
 .buscando tfoot { display: none; }
+.dif-pos { color: var(--ok) !important; font-weight: 600; }
+.dif-neg { color: var(--alerta) !important; font-weight: 600; }
 .pie { text-align: center; margin-top: 40px; font-size: .75rem; color: var(--tenue); }
 
 @media (max-width: 1100px) {
@@ -472,6 +474,12 @@ def chip_var(p) -> str:
         return '<span class="chip">sin año previo</span>'
     clase, flecha = ("sube", "▲") if p >= 0 else ("baja", "▼")
     return f'<span class="chip {clase}">{flecha} {abs(p) * 100:,.1f}%</span>'
+
+
+def dif_html(x) -> str:
+    """Diferencia en pesos: verde si es positiva, rojo si es negativa."""
+    clase = "dif-pos" if x > 0 else "dif-neg" if x < 0 else ""
+    return f'<span class="{clase}">{dinero(x)}</span>'
 
 
 def alfa(color, a):
@@ -1090,13 +1098,13 @@ if True:
             nombre = f"<b>{escape(titulo_uo(u))}</b>" if u == uo else escape(titulo_uo(u))
             pct = r["PCT"]
             filas.append([f"{lug} {nombre}", dinero(r["IMPORTE PEDIDO"]), dinero(r["IMPORTE"]),
-                          dinero(r["IMPORTE"] - r["IMPORTE PEDIDO"]),
+                          dif_html(r["IMPORTE"] - r["IMPORTE PEDIDO"]),
                           (pct_txt(pct) + f'<div class="barrita"><i style="width:{min(pct * 100, 100):.0f}%"></i></div>')
                           if pd.notna(pct) else "–"])
         tabla(["Unidad operativa", "Importe pedido", "Importe surtido", "Diferencia", "% surtido"], filas,
               numericas=(1, 2, 3, 4), alto=420, buscar="Buscar unidad operativa…",
               busca_extra=list(ps.index),
-              total=["Promedio por unidad", dinero(prom_ped), dinero(prom_sur), dinero(prom_sur - prom_ped),
+              total=["Promedio por unidad", dinero(prom_ped), dinero(prom_sur), dif_html(prom_sur - prom_ped),
                      pct_txt(pct_prom)])
         guia("Un pedido de fin de año puede surtirse al año siguiente; por eso alguna unidad puede rebasar el 100%.")
 
