@@ -923,13 +923,13 @@ with b:
             c_, v_ = cm.get((anio, m), 0.0), vm.get((anio, m), 0.0)
             if not c_ and not v_ and m not in meses_anio:
                 continue
-            vp = vm.get((anio - 1, m), None)
+            cp_ = cm.get((anio - 1, m), None)
             filas.append([MESES[m - 1], dinero(c_), dinero(v_),
-                          chip_var(variacion(v_, vp)) if anio - 1 in ANIOS else "–"])
-        tabla(["Mes", "Compras surtidas", "Ventas", f"Ventas vs {anio - 1}"], filas, numericas=(1, 2, 3), alto=380,
+                          chip_var(variacion(c_, cp_)) if anio - 1 in ANIOS else "–"])
+        tabla(["Mes", "Compras surtidas", "Ventas", f"Compras vs {anio - 1}"], filas, numericas=(1, 2, 3), alto=380,
               buscar="Buscar mes…",
               total=["Total", dinero(compra_a), dinero(venta_a),
-                     chip_var(variacion(venta_a, venta_p)) if anio - 1 in ANIOS else "–"])
+                     chip_var(variacion(compra_a, compra_p)) if anio - 1 in ANIOS else "–"])
 
 with tarjeta(f"Tendencia de compras surtidas {ANIOS[0]}–{ULTIMO}", "tendencia", "Los meses seguidos: importe surtido "
              "de cada mes.",
