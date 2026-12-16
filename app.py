@@ -7,17 +7,25 @@ y lo que vendió de sus artículos, por mes y por unidad operativa.
 
 Ejecutar:   streamlit run app.py
 
-Datos: "BASE LA CORONA 2024-2026.xlsx" junto a este archivo (hojas Compras y Ventas), sacada de los cubos
+Datos: el Excel "BASE LA CORONA 2024-2026.xlsx" (hojas Compras y Ventas) en OneDrive; su vínculo va en los secrets
+de Streamlit:   [datos]  link = "https://...sharepoint.com/..."
+Si no hay vínculo, usa el archivo con ese nombre junto a app.py. La base se sacó de los cubos
 COMPRAS MENSUAL y VENTAS MENSUAL de AS_BI_COMERCIAL con los mismos filtros de los reportes
 "COMPRAS MENSUALES UO" y "VENTAS MENSUAL UO".
 """
 from contextlib import contextmanager
+import io
+import time
 from datetime import datetime
+from email.utils import parsedate_to_datetime
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from zoneinfo import ZoneInfo
 from html import escape
 from pathlib import Path
 
 import pandas as pd
 import plotly.graph_objects as go
+import requests
 import streamlit as st
 
 st.set_page_config(page_title="La Corona · Compras y ventas", page_icon=":material/storefront:", layout="wide",
@@ -300,11 +308,50 @@ md(f"<style>{VARIABLES}{CSS}</style>")
 # ──────────────────────────────────────────────────────────────
 # DATOS
 # ──────────────────────────────────────────────────────────────
-@st.cache_data(show_spinner="Leyendo la base de datos…")
-def cargar(ruta: str, modificado: float):
+MX = ZoneInfo("America/Mexico_City")
+REFRESCO_MIN = 30   # cada cuántos minutos se vuelve a bajar el Excel de OneDrive
+
+
+def link_datos() -> str:
+    try:
+        return str(st.secrets.get("datos", {}).get("link", "")).strip()
+    except Exception:  # noqa: BLE001  (no existe secrets.toml)
+        return ""
+
+
+def url_descarga(link: str) -> str:
+    partes = urlsplit(link)
+    query = [(k, v) for k, v in parse_qsl(partes.query) if k != "download"] + [("download", "1")]
+    return urlunsplit(partes._replace(query=urlencode(query)))
+
+
+@st.cache_data(max_entries=2, show_spinner="Descargando la base de datos de OneDrive…")
+def descargar(link: str, bloque: int):
+    """`bloque` cambia cada REFRESCO_MIN minutos, así el Excel se vuelve a bajar solo."""
+    for intento in range(3):   # la red a veces corta la primera conexión
+        try:
+            r = requests.get(url_descarga(link), headers={"User-Agent": "Mozilla/5.0"}, timeout=90,
+                             allow_redirects=True)
+            r.raise_for_status()
+            break
+        except requests.RequestException:
+            if intento == 2:
+                raise
+            time.sleep(2)
+    if not r.content.startswith(b"PK"):
+        raise ValueError("OneDrive no devolvió un Excel: revisa que el vínculo permita ver el archivo.")
+    try:
+        fecha = parsedate_to_datetime(r.headers["Last-Modified"]).astimezone(MX).replace(tzinfo=None)
+    except Exception:  # noqa: BLE001
+        fecha = datetime.now(MX).replace(tzinfo=None)
+    return r.content, fecha
+
+
+@st.cache_data(max_entries=2, show_spinner="Leyendo la base de datos…")
+def cargar(contenido: bytes):
     hojas = {}
     for h in ("Compras", "Ventas"):
-        d = pd.read_excel(ruta, sheet_name=h).rename(columns={
+        d = pd.read_excel(io.BytesIO(contenido), sheet_name=h).rename(columns={
             "IMPORTE SURTIDO (COSTO)": "IMPORTE", "IMPORTE VENTA": "IMPORTE",
             "PIEZAS SURTIDAS": "PIEZAS", "PIEZAS VENDIDAS": "PIEZAS"})
         d["AÑO"] = d["AÑO"].astype(int)
@@ -314,19 +361,26 @@ def cargar(ruta: str, modificado: float):
     return hojas["Compras"], hojas["Ventas"]
 
 
-if not BASE.exists():
-    st.error(f"No encontré la base de datos «{BASE.name}» junto a app.py.")
+LINK = link_datos()
+if LINK:
+    try:
+        CONTENIDO, CORTE = descargar(LINK, int(time.time() // (REFRESCO_MIN * 60)))
+    except Exception as e:  # noqa: BLE001
+        st.error(f"No pude descargar la base de datos de OneDrive: {e}")
+        st.stop()
+elif BASE.exists():
+    CONTENIDO, CORTE = BASE.read_bytes(), datetime.fromtimestamp(BASE.stat().st_mtime)
+else:
+    st.error("Falta la base de datos: pon el vínculo de OneDrive en los secrets ([datos] link) o deja "
+             f"«{BASE.name}» junto a app.py.")
     st.stop()
-compras, ventas = cargar(str(BASE), BASE.stat().st_mtime)
+compras, ventas = cargar(CONTENIDO)
 ANIOS = sorted(set(compras["AÑO"]) | set(ventas["AÑO"]))
 UOS = sorted(set(compras["UNIDAD OPERATIVA"]) | set(ventas["UNIDAD OPERATIVA"]))
 PRODUCTOS = sorted(set(compras["PRODUCTO"]) | set(ventas["PRODUCTO"]))
 ULTIMO = max(ANIOS)
 # Meses con información del último año (el mes en curso va incompleto)
 MESES_ULT = sorted(set(ventas.loc[ventas["AÑO"] == ULTIMO, "NUM MES"]) | set(compras.loc[compras["AÑO"] == ULTIMO, "NUM MES"]))
-# Fecha de corte de la información (cuándo se sacaron los datos de los cubos). Actualízala al regenerar la base:
-# en Streamlit Cloud la fecha del archivo cambia cada vez que se reinicia la app.
-CORTE = datetime(2026, 12, 16)
 
 
 # ──────────────────────────────────────────────────────────────
@@ -793,7 +847,7 @@ with tarjeta("Descargar la base de datos", "base", f"{BASE.name} · {len(compras
          "Abasto Rural, tipos de inventario 1, 6, 57, 301 y 302; movimientos de pedido y surtido). "
          "<b>Ventas</b>: importe surtido a precio de venta a las tiendas (cubo VENTAS MENSUAL; corporativo DICONSA, "
          "programa de Abasto Rural). Los mismos filtros de los reportes «COMPRAS MENSUALES UO» y «VENTAS MENSUAL UO».")
-    st.download_button("Descargar Excel", data=BASE.read_bytes(), file_name=BASE.name, icon=":material/download:",
+    st.download_button("Descargar Excel", data=CONTENIDO, file_name=BASE.name, icon=":material/download:",
                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 md('<div class="pie">Subgerencia de Abarrotes · Dirección Comercial · Alimentación para el Bienestar<br>'
