@@ -86,6 +86,7 @@ ICONOS = {
                '1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
     "idea": '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>'
             '<path d="M9 18h6"/><path d="M10 22h4"/>',
+    "buscar": '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
     "alerta": '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/>'
               '<path d="M12 17h.01"/>',
 }
@@ -281,6 +282,61 @@ div[class*="st-key-card_"] { padding: 0 20px 16px 20px !important; gap: .5rem; }
 [data-testid="stDownloadButton"] button { background: var(--acento) !important; border: none !important;
   color: #fff !important; border-radius: 8px !important; font-weight: 600; }
 [data-testid="stDownloadButton"] button * { color: #fff !important; }
+/* Buscador (el mismo de app_mosaic): filtra su listado o tabla y despliega sugerencias por sección */
+.buscador { position: relative; display: flex; align-items: center; gap: 8px; margin: 12px 18px 4px 18px;
+  padding: 7px 10px; background: var(--sutil); border: 1px solid var(--borde); border-radius: 8px; color: var(--tenue); }
+.buscador:focus-within { border-color: var(--acento); box-shadow: 0 0 0 3px rgb(var(--acento-rgb) / .12); }
+.buscador > svg { flex-shrink: 0; }
+.buscador input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-size: .92rem;
+  color: var(--texto); caret-color: var(--acento); font-family: inherit; padding: 0; }
+.buscador input::placeholder { color: var(--tenue); opacity: 1; }
+.buscador input::-webkit-search-cancel-button { cursor: pointer; }
+.buscador .cuenta { font-size: .78rem; white-space: nowrap; }
+.tabla-busca .buscador { margin: 0 0 10px 0; }
+/* Espacio bajo la tabla: el bloque de Streamlit trae margen negativo y lo que sigue se le encimaba */
+.tabla-busca { padding-bottom: 18px; }
+.tabla tr.vacio td { color: var(--tenue); font-style: italic; text-align: center; }
+.tabla tr[hidden] { display: none; }
+.buscador .sugerencias { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 20; list-style: none;
+  margin: 0; padding: 6px; max-height: 340px; overflow-y: auto; background: var(--card); border: 1px solid var(--borde);
+  border-radius: 10px; box-shadow: 0 12px 32px rgb(0 0 0 / .16); outline: none; }
+.buscador .sugerencias::-webkit-scrollbar { width: 6px; }
+.buscador .sugerencias::-webkit-scrollbar-thumb { background: var(--borde); border-radius: 999px; }
+.buscador .sugerencias li { display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 8px; border-radius: 6px;
+  font-size: .85rem; color: var(--texto); }
+.buscador .sugerencias[hidden], .buscador .sugerencias li[hidden] { display: none; }
+.buscador .sugerencias li.grupo { position: sticky; top: -6px; z-index: 1; margin-top: 6px; padding: 9px 8px 5px;
+  background: var(--card); border-top: 1px solid var(--linea); border-radius: 0; font-size: .68rem; font-weight: 700;
+  color: var(--tenue); text-transform: uppercase; letter-spacing: .06em; cursor: default; }
+.buscador .sugerencias li.grupo.primero { margin-top: 0; border-top: none; }
+.buscador .sugerencias li.grupo svg { color: var(--acento); flex-shrink: 0; }
+.buscador .sugerencias li.grupo b { flex: 1; font-weight: 700; }
+.buscador .sugerencias li.grupo em { font-style: normal; font-weight: 600; text-transform: none; letter-spacing: 0;
+  color: var(--acento); background: rgb(var(--acento-rgb) / .1); border-radius: 999px; padding: 1px 8px; }
+.buscador .sugerencias li.op { padding-left: 30px; cursor: pointer; }
+.buscador .sugerencias li.op span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.buscador .sugerencias li.op small { font-size: .72rem; font-weight: 500; color: var(--tenue); white-space: nowrap; }
+.buscador .sugerencias li.op:hover, .buscador .sugerencias li.op.activa { background: rgb(var(--acento-rgb) / .1); }
+.buscador .sugerencias li.op.activa span { color: var(--acento); }
+.buscador .sugerencias mark { background: rgb(var(--acento-rgb) / .18); color: inherit; font-weight: 600;
+  border-radius: 3px; padding: 0 1px; }
+.buscador .sugerencias li.mas { gap: 6px; padding: 2px 8px 6px 30px; }
+.buscador .sugerencias li.mas span { font-size: .76rem; font-weight: 600; color: var(--acento); cursor: pointer;
+  padding: 3px 10px; border-radius: 999px; border: 1px solid rgb(var(--acento-rgb) / .35); }
+.buscador .sugerencias li.mas span:hover { background: rgb(var(--acento-rgb) / .1); }
+.buscador .sugerencias li.mas span[hidden] { display: none; }
+.buscador .sugerencias li.mas span[data-acc="menos"] { color: var(--tenue); border-color: var(--borde); }
+.buscador .sugerencias li.pie-sug { position: sticky; bottom: -6px; z-index: 1; gap: 14px; margin: 6px -6px -6px;
+  padding: 8px 14px; background: var(--sutil); border-top: 1px solid var(--linea); border-radius: 0 0 10px 10px;
+  font-size: .72rem; color: var(--tenue); cursor: default; }
+.buscador .sugerencias kbd { font-family: inherit; font-size: .68rem; font-weight: 600; color: var(--texto2);
+  background: var(--card); border: 1px solid var(--borde); border-bottom-width: 2px; border-radius: 4px;
+  padding: 0 5px; margin-right: 3px; }
+/* La tarjeta y el contenedor de la tabla no recortan la lista de sugerencias */
+div[class*="st-key-card_"], div[class*="st-key-card_"] [data-testid="stMarkdownContainer"] { overflow: visible !important; }
+/* El script del buscador va en su propio st.html, sin contenido visible */
+.stElementContainer:has(> [data-testid="stHtml"] > script:only-child) { display: none; }
+.buscando tfoot { display: none; }
 .pie { text-align: center; margin-top: 40px; font-size: .75rem; color: var(--tenue); }
 
 @media (max-width: 1100px) {
@@ -458,16 +514,227 @@ def lectura_rapida(hallazgos):
         f'</div><div>{t}</div></div>' for c, i, t in hallazgos) + "</div>")
 
 
-def tabla(encabezados, filas, numericas=(), alto=None, total=None):
+def tabla(encabezados, filas, numericas=(), alto=None, total=None, buscar=None, busca_extra=None, sugerencias=None):
+    """buscar: texto de ayuda del buscador que filtra los renglones mientras se escribe (sin él, no hay buscador).
+    busca_extra: por renglón, texto que no se ve pero también se busca. sugerencias: {sección: (Serie, unidad)}.
+    El renglón de total va en el pie de la tabla: no se filtra y se oculta mientras se busca."""
     th = "".join(f'<th class="{"num" if i in numericas else ""}">{h}</th>' for i, h in enumerate(encabezados))
-    cuerpo = filas + ([total] if total else [])
-    tr = "".join(
-        ('<tr class="total">' if total and k == len(cuerpo) - 1 else "<tr>")
-        + "".join(f'<td class="{"num" if i in numericas else ""} {"fuerte" if i == 0 else ""}">{v}</td>'
-                  for i, v in enumerate(fila)) + "</tr>" for k, fila in enumerate(cuerpo))
+    celdas = lambda fila: "".join(f'<td class="{"num" if i in numericas else ""} {"fuerte" if i == 0 else ""}">{v}</td>'
+                                  for i, v in enumerate(fila))
+    extra = busca_extra or [""] * len(filas)
+    tr = "".join("<tr" + (f' data-busca="{escape(x)}"' if x else "") + ">" + celdas(f) + "</tr>"
+                 for f, x in zip(filas, extra))
+    if buscar:
+        tr += f'<tr class="vacio" hidden><td colspan="{len(encabezados)}">Sin coincidencias.</td></tr>'
+    pie = f'<tfoot><tr class="total">{celdas(total)}</tr></tfoot>' if total else ""
     marco = f' scroll" style="max-height:{alto}px' if alto else ""
-    md(f'<div class="tabla-wrap{marco}"><table class="tabla"><thead><tr>{th}</tr></thead><tbody>{tr}</tbody>'
-       f'</table></div>')
+    html = (f'<div class="tabla-wrap{marco}"><table class="tabla"><thead><tr>{th}</tr></thead>'
+            f'<tbody>{tr}</tbody>{pie}</table></div>')
+    md(f'<div class="buscable tabla-busca" data-total="{len(filas):,}">{buscador(buscar, sugerencias)}{html}</div>'
+       if buscar else html)
+
+
+# Buscador del dashboard base (app_mosaic.py): filtra los renglones mientras se escribe (sin acentos ni mayúsculas;
+# cada palabra en cualquier orden) y, al enfocarlo, despliega sugerencias por sección (Proveedor, Producto, Marca…)
+# que se eligen con el ratón o con las flechas y Enter. st.markdown no ejecuta JavaScript: el contenido va con
+# st.markdown y solo el script con st.html, una vez al final de la página. El script escucha en todo el documento,
+# sirve para cualquier elemento .buscable (listados y tablas) y cada ejecución quita los escuchas de la anterior.
+# Dentro no puede ir el signo «menor que» (st.html descarta el bloque si lo encuentra): las comparaciones van al revés.
+BUSCADOR_JS = r"""<script>
+{
+  (window.__buscadorEscuchas || []).forEach(([tipo, f]) => document.removeEventListener(tipo, f));
+  window.__buscadorEscuchas = [];
+  const escuchar = (tipo, f) => { document.addEventListener(tipo, f); window.__buscadorEscuchas.push([tipo, f]); };
+  const norm = t => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  const entrada = e => e.target.closest && e.target.closest(".buscador input");
+  // Resalta con «mark» las palabras escritas dentro del texto original (con acentos y mayúsculas intactos)
+  const marcar = (el, texto, palabras) => {
+    let base = "";
+    const pos = [], si = new Array(texto.length).fill(false);
+    for (let i = 0; texto.length > i; i++) {
+      const c = texto[i].normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+      base += c;
+      for (let k = 0; c.length > k; k++) pos.push(i);
+    }
+    palabras.forEach(p => {
+      for (let j = base.indexOf(p); j >= 0; j = base.indexOf(p, j + 1))
+        for (let k = j; j + p.length > k; k++) si[pos[k]] = true;
+    });
+    el.textContent = "";
+    for (let i = 0; texto.length > i;) {
+      let j = i;
+      while (texto.length > j && si[j] === si[i]) j++;
+      const trozo = document.createTextNode(texto.slice(i, j));
+      if (si[i]) { const m = document.createElement("mark"); m.appendChild(trozo); el.appendChild(m); }
+      else el.appendChild(trozo);
+      i = j;
+    }
+  };
+  // Sugerencias por sección: sin texto se ven las primeras 3 de cada una; al escribir, hasta 4 de las que contienen
+  // todas las palabras. «Mostrar más» suma 10 opciones a su sección.
+  const PASO = 10;
+  const sugerir = caja => {
+    const lista = caja.parentElement.querySelector(".sugerencias");
+    if (!lista) return;
+    const extra = lista.__extra = lista.__extra || {};
+    const q = norm(caja.value), palabras = q.split(/\s+/).filter(Boolean), base = q ? 4 : 3;
+    let total = 0, cab = null, vistos = 0, hallados = 0, primero = true, tope = base;
+    const cerrar = () => {
+      if (!cab) return;
+      cab.hidden = !vistos;
+      cab.classList.toggle("primero", primero && vistos > 0);
+      if (vistos) primero = false;
+      cab.querySelector("em").textContent = hallados > vistos ? vistos + " de " + hallados.toLocaleString("es-MX")
+                                                              : hallados;
+    };
+    lista.querySelectorAll("li").forEach(li => {
+      if (li.classList.contains("grupo")) {
+        cerrar(); cab = li; vistos = hallados = 0; tope = base + (extra[li.dataset.g] || 0); return;
+      }
+      if (li.classList.contains("mas")) {
+        const quedan = hallados - vistos, mas = li.querySelector("[data-acc=mas]"), menos = li.querySelector("[data-acc=menos]");
+        mas.hidden = !quedan;
+        mas.textContent = "Mostrar " + Math.min(PASO, quedan).toLocaleString("es-MX") + " más";
+        menos.hidden = !(extra[cab.dataset.g] && vistos > base);
+        li.hidden = mas.hidden && menos.hidden;
+        return;
+      }
+      if (!li.classList.contains("op")) return;
+      li.classList.remove("activa");
+      const v = norm(li.dataset.v), ok = !q || (v !== q && palabras.every(p => v.includes(p)));
+      const ver = ok && tope > vistos;
+      hallados += ok;
+      vistos += ver;
+      total += ver;
+      li.hidden = !ver;
+      if (ver) marcar(li.querySelector("span"), li.dataset.v, palabras);
+    });
+    cerrar();
+    lista.hidden = total === 0;
+    const prim = q && lista.querySelector("li.op:not([hidden])");
+    if (prim) prim.classList.add("activa");
+  };
+  const elegir = (caja, li) => {
+    caja.value = li.dataset.v;
+    caja.dispatchEvent(new Event("input", {bubbles: true}));
+    caja.parentElement.querySelector(".sugerencias").hidden = true;
+  };
+  escuchar("focusin", e => {
+    const caja = entrada(e), lista = caja && caja.parentElement.querySelector(".sugerencias");
+    if (!lista || e.relatedTarget === lista) return;
+    lista.__extra = {};
+    sugerir(caja);
+  });
+  // Se cierra solo si el foco sale del buscador (campo o lista)
+  escuchar("focusout", e => {
+    const caja_b = e.target.closest && e.target.closest(".buscador"), lista = caja_b && caja_b.querySelector(".sugerencias");
+    if (!lista || (e.relatedTarget && caja_b.contains(e.relatedTarget))) return;
+    lista.hidden = true;
+  });
+  escuchar("mouseup", e => {
+    const lista = e.target.closest && e.target.closest(".sugerencias");
+    if (lista && document.activeElement === lista)
+      lista.closest(".buscador").querySelector("input").focus({preventScroll: true});
+  });
+  // mousedown y no click: asi el campo no pierde el foco antes de elegir
+  escuchar("mousedown", e => {
+    const li = e.target.closest && e.target.closest(".sugerencias li");
+    if (!li) return;
+    e.preventDefault();
+    const caja = li.closest(".buscador").querySelector("input"), acc = e.target.closest("[data-acc]");
+    if (li.classList.contains("op")) elegir(caja, li);
+    else if (acc) {
+      let cab = li.previousElementSibling;
+      while (cab && !cab.classList.contains("grupo")) cab = cab.previousElementSibling;
+      const extra = li.parentElement.__extra = li.parentElement.__extra || {}, g = cab.dataset.g;
+      extra[g] = acc.dataset.acc === "mas" ? (extra[g] || 0) + PASO : 0;
+      sugerir(caja);
+      if (acc.dataset.acc === "menos") cab.scrollIntoView({block: "nearest"});
+    }
+  });
+  // Tabla agrupada por proveedor: clic en el proveedor oculta o muestra sus artículos; el botón, los de todos
+  const plegar = (fila, cerrar) => {
+    fila.classList.toggle("cerrado", cerrar);
+    for (let r = fila.nextElementSibling; r && !r.classList.contains("prov-fila"); r = r.nextElementSibling)
+      if (r.classList.contains("art-fila")) r.classList.toggle("plegado", cerrar);
+  };
+  escuchar("click", e => {
+    const t = e.target.closest && e.target.closest(".tabla.agrupada tr.prov-fila, .plegar-todos");
+    if (!t) return;
+    if (t.classList.contains("prov-fila")) { plegar(t, !t.classList.contains("cerrado")); return; }
+    const cerrar = t.dataset.estado !== "cerrado";
+    t.closest(".buscable").querySelectorAll("tr.prov-fila").forEach(f => plegar(f, cerrar));
+    t.dataset.estado = cerrar ? "cerrado" : "";
+    t.textContent = cerrar ? "Mostrar todos los artículos" : "Ocultar todos los artículos";
+  });
+  escuchar("keydown", e => {
+    const caja = entrada(e), lista = caja && caja.parentElement.querySelector(".sugerencias");
+    if (caja && e.key === "Escape" && (!lista || lista.hidden) && caja.value) {
+      caja.value = "";
+      caja.dispatchEvent(new Event("input", {bubbles: true}));
+      return;
+    }
+    if (!lista || lista.hidden) return;
+    const vis = Array.from(lista.querySelectorAll("li.op:not([hidden])"));
+    let i = vis.findIndex(li => li.classList.contains("activa"));
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (i >= 0) vis[i].classList.remove("activa");
+      i = (i + (e.key === "ArrowDown" ? 1 : vis.length - 1 + (0 > i ? 1 : 0))) % vis.length;
+      vis[i].classList.add("activa");
+      vis[i].scrollIntoView({block: "nearest"});
+    } else if (e.key === "Enter" && vis.length) {
+      e.preventDefault();
+      elegir(caja, vis[Math.max(i, 0)]);
+    } else if (e.key === "Escape") {
+      lista.hidden = true;
+    }
+  });
+  escuchar("input", e => {
+    const caja = entrada(e);
+    if (!caja) return;
+    if (e.isTrusted) sugerir(caja);
+    const caja_b = caja.closest(".buscable"), q = norm(caja.value), palabras = q.split(/\s+/).filter(Boolean);
+    caja_b.classList.toggle("buscando", !!q);
+    let n = 0;
+    caja_b.querySelectorAll(".nombres li:not(.vacio), tbody tr:not(.vacio)").forEach(r => {
+      // Texto visible del renglón más el texto oculto data-busca; cada palabra debe aparecer en algún lado
+      const texto = norm(r.textContent + " " + (r.dataset.busca || ""));
+      const ok = palabras.every(p => texto.includes(p));
+      r.hidden = !ok || (!q && r.dataset.extra !== undefined);
+      // Los encabezados de proveedor (tabla agrupada) se muestran, pero no cuentan como resultado
+      n += ok && !r.classList.contains("prov-fila");
+    });
+    caja_b.querySelector(".vacio").hidden = n > 0;
+    caja_b.querySelector(".buscador .cuenta").textContent = q ? n.toLocaleString("es-MX") + " de " + caja_b.dataset.total : "";
+  });
+}
+</script>"""
+
+ICONO_GRUPO = {"Unidad operativa": "mapa", "Producto": "caja", "Artículo": "caja", "Mes": "calendario"}
+PIE_SUGERENCIAS = ('<li class="pie-sug"><span><kbd>↑</kbd><kbd>↓</kbd> moverse</span><span><kbd>Enter</kbd> elegir'
+                   '</span><span><kbd>Esc</kbd> cerrar</span></li>')
+
+
+def buscador(texto, sugerencias=None):
+    """Campo de búsqueda con lupa y contador. sugerencias: {sección: Serie valor -> cifra} o
+    {sección: (Serie, unidad)}; se despliegan por sección al enfocar el campo y al elegir una se filtra con ella."""
+    grupos = []
+    for g, valores in (sugerencias or {}).items():
+        serie, unidad = valores if isinstance(valores, tuple) else (valores, "art.")
+        if not len(serie):
+            continue
+        grupos.append(
+            f'<li class="grupo" data-g="{escape(g)}" hidden>{svg(ICONO_GRUPO.get(g, "buscar"), 14)}<b>{escape(g)}</b>'
+            f'<em></em></li>'
+            + "".join(f'<li class="op" data-v="{escape(str(v))}" hidden><span>{escape(str(v))}</span>'
+                      f'<small>{n:,} {unidad}</small></li>' for v, n in serie.items() if pd.notna(v))
+            + '<li class="mas" hidden><span data-acc="mas">Mostrar más</span>'
+              '<span data-acc="menos" hidden>Mostrar menos</span></li>')
+    lista = "".join(grupos)
+    return (f'<label class="buscador">{svg("buscar", 16)}<input type="search" placeholder="{escape(texto)}"'
+            f' autocomplete="off"><span class="cuenta"></span>'
+            f'{f"<ul class=sugerencias tabindex=-1 hidden>{lista}{PIE_SUGERENCIAS}</ul>" if lista else ""}</label>')
 
 
 def estilo(fig, alto=380, leyenda_=False):
@@ -660,6 +927,7 @@ with b:
             filas.append([MESES[m - 1], dinero(c_), dinero(v_),
                           chip_var(variacion(v_, vp)) if anio - 1 in ANIOS else "–"])
         tabla(["Mes", "Compras surtidas", "Ventas", f"Ventas vs {anio - 1}"], filas, numericas=(1, 2, 3), alto=380,
+              buscar="Buscar mes…",
               total=["Total", dinero(compra_a), dinero(venta_a),
                      chip_var(variacion(venta_a, venta_p)) if anio - 1 in ANIOS else "–"])
 
@@ -762,6 +1030,10 @@ with b:
                           chip_var(variacion(r.VENTAS, vu_p.get(u, 0))) if anio - 1 in ANIOS else "–"])
         tabla(["Unidad operativa", "Compras surtidas", "Ventas", "Participación", f"Ventas vs {anio - 1}"], filas,
               numericas=(1, 2, 3, 4), alto=max(420, 26 * len(uo_t) + 90) - 40,
+              buscar="Buscar unidad operativa…", busca_extra=list(uo_t.index),
+              sugerencias={"Unidad operativa": (v_uo_all[v_uo_all["AÑO"] == anio].assign(
+                  U=lambda d: d["UNIDAD OPERATIVA"].map(titulo_uo)).groupby("U")["CLAVE ARTICULO"].nunique()
+                  .sort_values(ascending=False), "art.")},
               total=["Total", dinero(uo_t.COMPRAS.sum()), dinero(total_v), "100%",
                      chip_var(variacion(total_v, vu_p.sum())) if anio - 1 in ANIOS else "–"])
 
@@ -831,7 +1103,11 @@ with b:
                   pct_txt(r.IMPORTE / tv if tv else None)]
                  for i, (_, r) in enumerate(arts.iterrows(), start=1)]
         tabla(["Artículo", "Compras surtidas", "Ventas", "Piezas", "% ventas"], filas, numericas=(1, 2, 3, 4),
-              alto=max(320, 40 * len(pr) + 90) - 40)
+              alto=max(320, 40 * len(pr) + 90) - 40, buscar="Buscar artículo, clave o producto…",
+              sugerencias={
+                  "Producto": (arts.assign(P=arts.PRODUCTO.astype(str).str.capitalize()).groupby("P").size()
+                               .sort_values(ascending=False), "art."),
+                  "Artículo": (arts.groupby("ARTICULO").size().sort_values(ascending=False), "clave(s)")})
 
 # ──────────────────────────────────────────────────────────────
 # 6. BASE DE DATOS
@@ -850,3 +1126,5 @@ with tarjeta("Descargar la base de datos", "base", f"{BASE.name} · {len(compras
 md('<div class="pie">Subgerencia de Abarrotes · Dirección Comercial · Alimentación para el Bienestar<br>'
    f'Información de los cubos de compras y ventas de DICONSA al {CORTE.day} de {MES_LARGO[CORTE.month - 1]} de '
    f'{CORTE.year}.</div>')
+
+st.html(BUSCADOR_JS, unsafe_allow_javascript=True)
