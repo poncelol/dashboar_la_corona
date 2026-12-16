@@ -1059,9 +1059,8 @@ md('<div class="kpis">'
    + kpi_html("Nivel de surtido promedio", pct_txt(pct_prom), f"importe surtido entre importe pedido de {anio}",
               "balanza", T["azul"])
    + "</div>")
-a, b = st.columns([2, 3], gap="medium")
-alto_ps = max(420, 26 * n_uo + 90)
-with a:
+alto_ps = 440
+if True:
     with tarjeta(f"Pedido vs. surtido por unidad operativa · {anio}", "ped_g", "Barras: importe pedido e importe "
                  "surtido. Líneas punteadas: el promedio por unidad operativa.",
                  extra=f"Surtido {pct_txt(pct_prom)} de lo pedido"):
@@ -1070,19 +1069,19 @@ with a:
         for nombre, col, color, prom in [("Importe pedido", "IMPORTE PEDIDO", T["oro"], prom_ped),
                                          ("Importe surtido", "IMPORTE", C_COMPRA, prom_sur)]:
             colores = [color if (uo == "Todas" or u == uo) else alfa(color, .3) for u in ps.index]
-            fig.add_trace(go.Bar(y=etq, x=ps[col], name=nombre, orientation="h", marker_color=colores,
+            fig.add_trace(go.Bar(x=etq, y=ps[col], name=nombre, marker_color=colores,
                                  customdata=[dinero(v) for v in ps[col]],
-                                 hovertemplate=f"<b>%{{y}}</b><br>{nombre}: %{{customdata}}<extra></extra>"))
-            fig.add_trace(go.Scatter(x=[prom] * len(etq), y=etq, name=f"Promedio {nombre.split()[1]} {dinero_corto(prom)}",
+                                 hovertemplate=f"<b>%{{x}}</b><br>{nombre}: %{{customdata}}<extra></extra>"))
+            fig.add_trace(go.Scatter(y=[prom] * len(etq), x=etq, name=f"Promedio {nombre.split()[1]} {dinero_corto(prom)}",
                                      mode="lines", line=dict(color=color, dash="dash", width=2),
                                      hovertemplate=f"Promedio por unidad de {nombre.split()[1]}: {dinero(prom)}"
                                                    "<extra></extra>"))
         estilo(fig, alto_ps, leyenda_=True)
-        fig.update_layout(barmode="group", bargap=.25, legend=dict(y=-0.03))
-        fig.update_yaxes(autorange="reversed", gridcolor="rgba(0,0,0,0)", tickfont=dict(size=11, color=T["texto2"]))
-        fig.update_xaxes(tickprefix="$", tickformat="~s")
+        fig.update_layout(barmode="group", bargap=.2, bargroupgap=.05, legend=dict(y=-0.42))
+        fig.update_xaxes(tickangle=-45, tickfont=dict(size=10, color=T["texto2"]), gridcolor="rgba(0,0,0,0)")
+        fig.update_yaxes(tickprefix="$", tickformat="~s")
         mostrar(fig, "g_pedido")
-with b:
+if True:
     with tarjeta(f"Detalle de pedido y surtido · {anio}", "ped_t", "De la unidad que más pidió a la que menos.",
                  extra=f"{n_uo} unidades"):
         filas = []
@@ -1095,7 +1094,7 @@ with b:
                           (pct_txt(pct) + f'<div class="barrita"><i style="width:{min(pct * 100, 100):.0f}%"></i></div>')
                           if pd.notna(pct) else "–"])
         tabla(["Unidad operativa", "Importe pedido", "Importe surtido", "Diferencia", "% surtido"], filas,
-              numericas=(1, 2, 3, 4), alto=alto_ps - 40, buscar="Buscar unidad operativa…",
+              numericas=(1, 2, 3, 4), alto=420, buscar="Buscar unidad operativa…",
               busca_extra=list(ps.index),
               total=["Promedio por unidad", dinero(prom_ped), dinero(prom_sur), dinero(prom_sur - prom_ped),
                      pct_txt(pct_prom)])
