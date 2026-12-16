@@ -90,6 +90,47 @@ def formato(ws, monedas=(), enteros=(), anchos=None, total=False, titulo=None):
     ws.auto_filter.ref = f"A{fila_cab}:{get_column_letter(ws.max_column)}{ws.max_row - (1 if total else 0)}"
 
 
+def por_pedido(ruta: Path, catalogo: pd.DataFrame) -> pd.DataFrame:
+    """Surtido acomodado en el mes en que se hizo cada pedido.
+    pedidos.xlsx: UNIDAD OPERATIVA | CLAVE ARTICULO | PEDIDO | ANIO | DSC MES | IMPORTE SURTIDO COSTO | IMPORTE PEDIDO,
+    con 2023 incluido para alcanzar los pedidos de fin de 2023 que se surtieron en 2024.
+    Cada pedido (unidad operativa + número de pedido) se fecha en el primer mes en que tiene importe pedido; todo lo
+    que se surtió de ese pedido, en ese mes o después, cuenta para ese mes."""
+    vista = pd.read_excel(ruta, header=None, nrows=20)
+    fila = next(i for i in range(len(vista)) if str(vista.iat[i, 0]).strip() == "UNIDAD OPERATIVA")
+    d = pd.read_excel(ruta, header=fila)
+    d.columns = ["UNIDAD OPERATIVA", "CLAVE ARTICULO", "PEDIDO", "AÑO", "MES", "IMPORTE SURTIDO", "IMPORTE PEDIDO"]
+    d = d[pd.to_numeric(d["AÑO"], errors="coerce").notna()].copy()
+    d["AÑO"] = d["AÑO"].astype(int)
+    d["CLAVE ARTICULO"] = pd.to_numeric(d["CLAVE ARTICULO"], errors="coerce").astype("Int64").astype(str)
+    d["PEDIDO"] = d["PEDIDO"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True)
+    d["UNIDAD OPERATIVA"] = d["UNIDAD OPERATIVA"].astype(str).str.strip()
+    d["NUM MES"] = d["MES"].astype(str).str.strip().str.capitalize().map(
+        {m: i for i, m in enumerate(MESES, start=1)}).astype(int)
+    for m in ("IMPORTE SURTIDO", "IMPORTE PEDIDO"):
+        d[m] = pd.to_numeric(d[m], errors="coerce").fillna(0)
+    d["PERIODO"] = d["AÑO"] * 100 + d["NUM MES"]
+    llave = ["UNIDAD OPERATIVA", "PEDIDO"]
+    # Mes del pedido: el primero con importe pedido; si nunca lo tuvo en el rango, el primero en que aparece
+    con_ped = d[d["IMPORTE PEDIDO"] != 0].groupby(llave)["PERIODO"].min()
+    cualquiera = d.groupby(llave)["PERIODO"].min()
+    fecha = con_ped.reindex(cualquiera.index).fillna(cualquiera).astype(int).rename("PERIODO PEDIDO")
+    d = d.join(fecha, on=llave)
+    d["DESFASE"] = d["PERIODO"] != d["PERIODO PEDIDO"]
+    r = (d.groupby(["PERIODO PEDIDO", "UNIDAD OPERATIVA", "CLAVE ARTICULO", "PEDIDO"])
+          [["IMPORTE PEDIDO", "IMPORTE SURTIDO"]].sum().reset_index())
+    r["AÑO"] = r["PERIODO PEDIDO"] // 100
+    r["NUM MES"] = r["PERIODO PEDIDO"] % 100
+    r = r[r["AÑO"] >= 2024]
+    r["MES"] = r["NUM MES"].map(lambda m: MESES[m - 1])
+    cat = catalogo.drop_duplicates("CLAVE ARTICULO").set_index("CLAVE ARTICULO")[["ARTICULO", "PRODUCTO"]]
+    r = r.join(cat, on="CLAVE ARTICULO")
+    r = r[(r[["IMPORTE PEDIDO", "IMPORTE SURTIDO"]] != 0).any(axis=1)]
+    orden = ["AÑO", "NUM MES", "MES", "UNIDAD OPERATIVA", "PEDIDO", "CLAVE ARTICULO", "ARTICULO", "PRODUCTO",
+             "IMPORTE PEDIDO", "IMPORTE SURTIDO"]
+    return r[orden].sort_values(["AÑO", "NUM MES", "UNIDAD OPERATIVA", "PEDIDO", "CLAVE ARTICULO"]).reset_index(drop=True)
+
+
 def main(origen: Path):
     v = leer(origen / "ventas.xlsx", ["IMPORTE", "PIEZAS"])
     c = leer(origen / "compras.xlsx", ["IMPORTE", "IMPORTE PEDIDO", "PIEZAS"])
@@ -111,6 +152,12 @@ def main(origen: Path):
         uo_por_mes(v).to_excel(w, sheet_name="Ventas UO x mes", index=False)
         c.rename(columns=COL_COMPRAS).to_excel(w, sheet_name="Compras", index=False)
         v.rename(columns=COL_VENTAS).to_excel(w, sheet_name="Ventas", index=False)
+        if (origen / "pedidos.xlsx").exists():
+            pp = por_pedido(origen / "pedidos.xlsx", pd.concat([c, v]))
+            pp.to_excel(w, sheet_name="Pedido vs surtido", index=False)
+            formato(w.sheets["Pedido vs surtido"], monedas=(9, 10),
+                    anchos={1: 7, 2: 8, 3: 12, 4: 30, 5: 14, 6: 12, 7: 42, 8: 26, 9: 18, 10: 18})
+            print(f"pedido vs surtido: {len(pp):,} renglones")
 
         formato(w.sheets["Resumen"], monedas=(2, 3), enteros=(4,), anchos={1: 10, 2: 22, 3: 22, 4: 18, 5: 16},
                 titulo="La Corona (CVE 217) · Compras surtidas y ventas por año")

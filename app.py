@@ -416,7 +416,15 @@ def cargar(contenido: bytes):
         d["NUM MES"] = d["NUM MES"].astype(int)
         d["CLAVE ARTICULO"] = d["CLAVE ARTICULO"].astype(str)
         hojas[h] = d
-    return hojas["Compras"], hojas["Ventas"]
+    # Pedido vs. surtido con cada surtido acomodado en el mes de su pedido (hoja opcional)
+    try:
+        pv = pd.read_excel(io.BytesIO(contenido), sheet_name="Pedido vs surtido")
+        pv["AÑO"] = pv["AÑO"].astype(int)
+        pv["NUM MES"] = pv["NUM MES"].astype(int)
+        pv = pv.rename(columns={"IMPORTE SURTIDO": "IMPORTE"})
+    except ValueError:
+        pv = None
+    return hojas["Compras"], hojas["Ventas"], pv
 
 
 LINK = link_datos()
@@ -432,7 +440,7 @@ else:
     st.error("Falta la base de datos: pon el vínculo de OneDrive en los secrets ([datos] link) o deja "
              f"«{BASE.name}» junto a app.py.")
     st.stop()
-compras, ventas = cargar(CONTENIDO)
+compras, ventas, por_ped = cargar(CONTENIDO)
 ANIOS = sorted(set(compras["AÑO"]) | set(ventas["AÑO"]))
 UOS = sorted(set(compras["UNIDAD OPERATIVA"]) | set(ventas["UNIDAD OPERATIVA"]))
 PRODUCTOS = sorted(set(compras["PRODUCTO"]) | set(ventas["PRODUCTO"]))
@@ -1051,7 +1059,9 @@ with b:
 # ──────────────────────────────────────────────────────────────
 seccion("Pedido vs. surtido por unidad operativa", f"Cuánto se le pidió a {PROVEEDOR} y cuánto surtió en {anio}, "
         "en cada unidad operativa" + ("" if prod == "Todos" else f" · {str(prod).capitalize()}") + ".", "pedido")
-ps = c_uo_all[c_uo_all["AÑO"] == anio].groupby("UNIDAD OPERATIVA")[["IMPORTE PEDIDO", "IMPORTE"]].sum()
+# Con la hoja «Pedido vs surtido», lo surtido cuenta en el mes y año en que se hizo su pedido
+ped_base = filtrar(por_ped, con_uo=False) if por_ped is not None else c_uo_all
+ps = ped_base[ped_base["AÑO"] == anio].groupby("UNIDAD OPERATIVA")[["IMPORTE PEDIDO", "IMPORTE"]].sum()
 ps = ps[(ps != 0).any(axis=1)].sort_values("IMPORTE PEDIDO", ascending=False)
 ps["PCT"] = (ps["IMPORTE"] / ps["IMPORTE PEDIDO"]).where(ps["IMPORTE PEDIDO"] > 0)
 tot_ped, tot_sur = float(ps["IMPORTE PEDIDO"].sum()), float(ps["IMPORTE"].sum())
@@ -1106,7 +1116,11 @@ if True:
               busca_extra=list(ps.index),
               total=["Promedio por unidad", dinero(prom_ped), dinero(prom_sur), dif_html(prom_sur - prom_ped),
                      pct_txt(pct_prom)])
-        guia("Un pedido de fin de año puede surtirse al año siguiente; por eso alguna unidad puede rebasar el 100%.")
+        if por_ped is not None:
+            guia("Lo surtido se cuenta en el mes en que se hizo su pedido, aunque la mercancía haya llegado después: "
+                 "así cada pedido se compara con lo que se entregó de él.")
+        else:
+            guia("Un pedido de fin de año puede surtirse al año siguiente; por eso alguna unidad puede rebasar el 100%.")
 
 # ──────────────────────────────────────────────────────────────
 # 5. PRODUCTOS Y ARTÍCULOS
